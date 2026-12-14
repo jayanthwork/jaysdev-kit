@@ -1,0 +1,61 @@
+{
+  "manifest_version": 3,
+  "name": "Time Compare for ServiceNow",
+  "version": "1.0.0",
+  "description": "Shows every ServiceNow date and time (forms, lists, related lists, history, Activity, Workspace) in a timezone you choose, next to the original.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA50m5dia562DSYucH1qXDEFYa5XdB8+qSE/qnmqFx5CZtwCfcuk5PFqhCNUu2Yr5rNVMPt6i/ioBO6NCDMPsWb57H/2NO5Qn8LCsTGwKtpYC0rWTba7DxIpMqhXEBcQxQZeRS0iiKeX+7f7AoCY6+1j0DVsMkZYLJNdnqAi3e8Ast3OL052Q73OADKCDa1jbyAi4YxQD6e01KVK7pijY0XZnK9cSEpkte4hEcuviHAfFTD0yvbHOGyLhIIa+Kftvcj5uAJreB9LyJ3Rhdi06bTaBZsczruIJs4eaXYGrIX8lnblqB7uCH21f0y9m1gN5MApUhglz0S7kW/wWwdZaS+wIDAQAB",
+  "minimum_chrome_version": "111",
+  "permissions": [
+    "storage",
+    "activeTab"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "commands": {
+    "toggle-conversions": {
+      "suggested_key": {
+        "default": "Alt+T"
+      },
+      "description": "Turn converted times on or off"
+    }
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Time Compare",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*.service-now.com/*"
+      ],
+      "js": [
+        "bridge.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true,
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://*.service-now.com/*"
+      ],
+      "js": [
+        "core.js",
+        "content.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": true
+    }
+  ]
+}

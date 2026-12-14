@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Time Compare</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <h1>Time Compare</h1>
+    <label class="switch" title="Turn all conversions on or off">
+      <input type="checkbox" id="enabled"><span class="slider"></span>
+    </label>
+  </header>
+  <div class="sub" id="shortcutLine">Shortcut: <b id="shortcut">Alt+T</b> <span id="curVer"></span></div>
+
+  <div class="update" id="update" hidden>
+    <span>Version <b id="upVer"></b> is available.</span>
+    <span class="update-links"><a id="upGet" href="#">Download</a><a id="upNotes" href="#" target="_blank" rel="noopener">What's new</a></span>
+  </div>
+
+  <div class="row host" id="hostRow" hidden>
+    <span>Run on <b id="hostName"></b></span>
+    <label class="switch small"><input type="checkbox" id="hostEnabled"><span class="slider"></span></label>
+  </div>
+
+  <section>
+    <label for="tz" class="lbl">Show times in</label>
+    <input id="tz" list="zones" spellcheck="false" autocomplete="off" placeholder="e.g. Asia/Kolkata">
+    <datalist id="zones"></datalist>
+    <div class="chips" id="chips"></div>
+    <div id="status" class="status" aria-live="polite"></div>
+  </section>
+
+  <section>
+    <div class="lbl">Preview</div>
+    <div class="preview" id="preview">
+      <div class="conv" id="pvConv">-</div>
+      <div class="orig" id="pvOrig">-</div>
+    </div>
+  </section>
+
+  <section class="grid">
+    <div class="lbl">Layout</div>
+    <div class="seg" id="layout">
+      <button type="button" data-v="stack">Two lines</button>
+      <button type="button" data-v="inline">One line</button>
+    </div>
+    <div class="lbl">Relative time</div>
+    <label class="check"><input type="checkbox" id="relative"> Add "3h ago"</label>
+  </section>
+
+  <section>
+    <label class="check lbl"><input type="checkbox" id="bhOn"> Business-hours colouring</label>
+    <div id="bhBox">
+      <div class="times">
+        <input type="time" id="bhStart"> to <input type="time" id="bhEnd">
+        <span class="muted">in the chosen zone</span>
+      </div>
+      <div class="days" id="days"></div>
+      <div class="legend">
+        <span><i class="in"></i>Working hours</span>
+        <span><i class="edge"></i>Within 1h of start/end</span>
+        <span><i class="out"></i>Outside / day off</span>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    Original times use your ServiceNow profile timezone: <b id="srcTz">open a ServiceNow page to detect</b>.
+    Date-only fields and durations are left unchanged.
+  </footer>
+
+  <script src="core.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

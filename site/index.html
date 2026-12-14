@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NowKit</title>
+  <meta name="description" content="Free browser extensions for ServiceNow agents, admins and developers.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip" href="#app">Skip to content</a>
+  <header class="top">
+    <div class="wrap top-inner">
+      <a class="brand" href="#/" aria-label="NowKit home">
+        <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="2" y="2" width="9" height="9" rx="2.5"/><rect x="13" y="2" width="9" height="9" rx="2.5"/>
+          <rect x="2" y="13" width="9" height="9" rx="2.5"/><rect class="on" x="13" y="13" width="9" height="9" rx="2.5"/>
+        </svg>
+        <span>NowKit</span>
+      </a>
+      <a class="top-link" id="repoLink" href="#" target="_blank" rel="noopener">Source on GitHub</a>
+    </div>
+  </header>
+
+  <main id="app" class="wrap" tabindex="-1">
+    <p class="loading">Loading extensions</p>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap foot-inner">
+      <p>NowKit is an independent project. It is not affiliated with or endorsed by ServiceNow.</p>
+      <p>Extensions are free and open source. <a id="repoLink2" href="#" target="_blank" rel="noopener">View the code</a></p>
+    </div>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <script src="app.js"></script>
+</body>
+</html>
