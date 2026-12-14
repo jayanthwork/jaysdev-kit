@@ -212,7 +212,7 @@
         h('dt', { text: 'Category' }), h('dd', { text: ext.category }),
         ext.downloads ? [h('dt', { text: 'Downloads' }), h('dd', { text: ext.downloads.toLocaleString('en-GB') })] : null,
         h('dt', { text: 'Price' }), h('dd', { text: 'Free' }),
-        h('dt', { text: 'Source' }), h('dd', null, h('a', { href: ext.sourceUrl, target: '_blank', rel: 'noopener', text: 'GitHub' }))),
+        null),
       ext.permissions.length ? h('div', { class: 'perm' },
         h('h3', { text: 'What it can access' }),
         h('ul', null, ext.permissions.map(function (p) { return h('li', null, h('b', { text: p.name }), p.why); }))) : null));
@@ -274,7 +274,6 @@
     .then(function (data) {
       catalog = data;
       catalog.extensions = catalog.extensions || [];
-      ['repoLink', 'repoLink2'].forEach(function (id) { document.getElementById(id).href = catalog.store.repoUrl; });
       if (!catalog.extensions.length) {
         app.replaceChildren(h('section', { class: 'intro' }, h('h1', { text: catalog.store.tagline }),
           h('p', { text: 'No extensions are published yet. New releases appear here automatically.' })));
