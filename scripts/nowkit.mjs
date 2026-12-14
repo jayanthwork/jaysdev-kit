@@ -176,6 +176,9 @@ function copyAsset(ext, rel) {
 function site(local) {
   fs.rmSync(OUT, { recursive: true, force: true });
   fs.cpSync(SITE_SRC, OUT, { recursive: true });
+  // Stamp asset URLs per deploy so browsers never pair a cached old app.js with a new page.
+  const index = path.join(OUT, 'index.html'), stamp = Date.now().toString(36);
+  fs.writeFileSync(index, fs.readFileSync(index, 'utf8').replace(/(app\.js|styles\.css)"/g, `$1?v=${stamp}"`));
   const releases = local ? [] : githubReleases();
   const extensions = [];
   for (const ext of loadExtensions()) {
