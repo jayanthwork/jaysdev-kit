@@ -1,0 +1,79 @@
+name: Release extensions and publish store
+
+on:
+  push:
+    branches: [main]
+  release:
+    types: [published, edited, deleted]
+  workflow_dispatch:
+  schedule:
+    - cron: '17 3 * * *'   # daily refresh of download counts
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: nowkit-store
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # One-time import: a zip of the repo uploaded through github.com is unpacked and committed.
+      - name: Import uploaded files
+        if: hashFiles('nowkit-import.zip') != ''
+        run: |
+          unzip -q -o nowkit-import.zip -d /tmp/nk-import
+          rsync -a --exclude='.github' /tmp/nk-import/nowkit/ ./
+          git rm -q nowkit-import.zip
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Import NowKit files"
+          git push
+
+      - name: Check repo contents
+        id: check
+        run: |
+          if [ -f scripts/nowkit.mjs ]; then echo "ready=true" >> "$GITHUB_OUTPUT"; else echo "No store files yet."; fi
+
+      - uses: actions/setup-node@v4
+        if: steps.check.outputs.ready == 'true'
+        with:
+          node-version: 20
+
+      - name: Release new extension versions
+        if: steps.check.outputs.ready == 'true' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        run: node scripts/nowkit.mjs release
+
+      - name: Build store
+        if: steps.check.outputs.ready == 'true'
+        run: node scripts/nowkit.mjs site
+
+      - uses: actions/configure-pages@v5
+        if: steps.check.outputs.ready == 'true'
+
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.check.outputs.ready == 'true'
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    if: needs.build.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
