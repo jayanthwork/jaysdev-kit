@@ -1,0 +1,80 @@
+{
+  "id": "time-compare",
+  "name": "Time Compare for ServiceNow",
+  "tagline": "See every ServiceNow date and time in the timezone you choose, right next to the original.",
+  "areas": [
+    "Platform",
+    "ITSM",
+    "CSM"
+  ],
+  "tags": [
+    "timezone",
+    "sla",
+    "workspace",
+    "browser"
+  ],
+  "icon": "icon.png",
+  "browsers": "Chrome 111+, Edge",
+  "description": [
+    "ServiceNow shows dates in your profile timezone. When you work with people in other regions, or check SLAs against someone else's working day, you end up converting times in your head.",
+    "Time Compare adds the converted time above each original, everywhere ServiceNow shows a date and time: forms, lists, related lists, history, the Activity stream and Workspace. Nothing in ServiceNow is changed. The original stays exactly where it was, so you can compare the two at a glance."
+  ],
+  "features": [
+    {
+      "title": "Works everywhere you read times",
+      "text": "Classic forms and lists, related lists, audit history, the Activity stream, and Workspace lists, forms and activity."
+    },
+    {
+      "title": "Original always visible",
+      "text": "The converted time sits on top and your profile time stays underneath, labelled with its zone."
+    },
+    {
+      "title": "Business-hours colouring",
+      "text": "A green, amber or red bar shows whether each time falls inside working hours in the zone you picked."
+    },
+    {
+      "title": "Relative time",
+      "text": "Adds \"3h ago\" or \"in 2d\" so you can read urgency without doing date maths."
+    },
+    {
+      "title": "Safe by design",
+      "text": "Date-only fields and durations are left alone, and no ServiceNow value or input is ever edited."
+    },
+    {
+      "title": "On and off in a keystroke",
+      "text": "Press Alt+T to hide or show conversions, or turn the extension off for a single instance."
+    }
+  ],
+  "screenshots": [
+    {
+      "file": "screenshots/list.png",
+      "caption": "Lists show the converted time with the original underneath."
+    },
+    {
+      "file": "screenshots/form.png",
+      "caption": "Form fields and the Activity stream."
+    },
+    {
+      "file": "screenshots/workspace.png",
+      "caption": "Workspace lists, forms and activity."
+    },
+    {
+      "file": "screenshots/popup.png",
+      "caption": "Pick a timezone, layout and working hours."
+    }
+  ],
+  "permissions": [
+    {
+      "name": "Read ServiceNow pages",
+      "why": "Reads the dates shown on *.service-now.com so it can convert them. Nothing is sent anywhere."
+    },
+    {
+      "name": "Storage",
+      "why": "Saves your timezone and display settings in Chrome."
+    },
+    {
+      "name": "Active tab",
+      "why": "Lets the popup turn the extension off for the instance you're on."
+    }
+  ]
+}

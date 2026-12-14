@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1 (2026-12-14)
+
+- Update notices now come from JaysDev Kit, the new home for this extension.
+
 ## 1.0.0 (2026-12-10)
 
 - First public release.

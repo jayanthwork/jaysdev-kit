@@ -1,0 +1,11 @@
+{
+  "title": "Optional: a friendlier name than the update set's own",
+  "summary": "One line shown in the list.",
+  "areas": ["CSM"],
+  "tags": ["sla", "notifications"],
+  "families": ["Yokohama", "Zurich"],
+  "version": "1.0",
+  "description": "Longer explanation. Leave it out to use the update set's own description.\n\nA blank line starts a new paragraph.",
+  "prerequisites": ["Customer Service plugin (com.sn_customerservice)"],
+  "notes": "Anything to check after committing, e.g. roles to assign."
+}
