@@ -1,4 +1,4 @@
-name: Release extensions and publish store
+name: Publish JaysDev Kit
 
 on:
   push:
@@ -15,7 +15,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: nowkit-store
+  group: kit-site
   cancel-in-progress: false
 
 jobs:
@@ -27,24 +27,25 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # full history, for "Updated" dates
 
-      # One-time import: a zip of the repo uploaded through github.com is unpacked and committed.
-      - name: Import uploaded files
-        if: hashFiles('nowkit-import.zip') != ''
+      # Bulk import: a zip of the whole repo uploaded through github.com replaces everything except .github.
+      - name: Import uploaded repo zip
+        if: hashFiles('kit-import.zip') != ''
         run: |
-          unzip -q -o nowkit-import.zip -d /tmp/nk-import
-          rsync -a --exclude='.github' /tmp/nk-import/nowkit/ ./
-          git rm -q nowkit-import.zip
+          unzip -q -o kit-import.zip -d /tmp/kit-import
+          rsync -a --delete --exclude='.git' --exclude='.github' /tmp/kit-import/kit/ ./
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -q -m "Import NowKit files"
+          git commit -q -m "Import JaysDev Kit files"
           git push
 
       - name: Check repo contents
         id: check
         run: |
-          if [ -f scripts/nowkit.mjs ]; then echo "ready=true" >> "$GITHUB_OUTPUT"; else echo "No store files yet."; fi
+          if [ -f tools/kit.mjs ]; then echo "ready=true" >> "$GITHUB_OUTPUT"; else echo "No site files yet."; fi
 
       - uses: actions/setup-node@v4
         if: steps.check.outputs.ready == 'true'
@@ -53,11 +54,11 @@ jobs:
 
       - name: Release new extension versions
         if: steps.check.outputs.ready == 'true' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-        run: node scripts/nowkit.mjs release
+        run: node tools/kit.mjs release
 
-      - name: Build store
+      - name: Build site
         if: steps.check.outputs.ready == 'true'
-        run: node scripts/nowkit.mjs site
+        run: node tools/kit.mjs site
 
       - uses: actions/configure-pages@v5
         if: steps.check.outputs.ready == 'true'
