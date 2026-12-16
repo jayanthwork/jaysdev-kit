@@ -21,6 +21,10 @@
   ],
   "features": [
     {
+      "title": "Follows your Task SLA schedules",
+      "text": "On tasks, Task SLAs and Task SLA lists, times use the SLA schedule's timezone and working hours, so every record is judged against its own schedule."
+    },
+    {
       "title": "Works everywhere you read times",
       "text": "Classic forms and lists, related lists, audit history, the Activity stream, and Workspace lists, forms and activity."
     },
@@ -66,7 +70,7 @@
   "permissions": [
     {
       "name": "Read ServiceNow pages",
-      "why": "Reads the dates shown on *.service-now.com so it can convert them. Nothing is sent anywhere."
+      "why": "Reads the dates shown on *.service-now.com so it can convert them, and reads Task SLA, schedule and task timezone fields with your own ServiceNow session. Nothing is sent anywhere else."
     },
     {
       "name": "Storage",
