@@ -192,23 +192,151 @@
     return m ? (+m[1]) * 60 + (+m[2]) : null;
   }
 
-  // wall = wall-clock in the zone being judged. cfg = {start:'09:00', end:'18:00', days:[1..5] (0=Sun)}
-  // -> 'in' (working hours), 'edge' (within 1h of start/end), 'out'
+  // A working-hours definition is a list of windows: [{d:[1,2,3,4,5], s:540, e:1080}]
+  // (d = weekdays, 0 = Sunday; s/e = minutes after midnight; e < s means an overnight shift).
+  // The popup's simple form {start:'09:00', end:'18:00', days:[1..5]} is turned into one window.
+  function toWindows(cfg) {
+    if (!cfg) return null;
+    if (cfg.windows && cfg.windows.length) return cfg.windows;
+    var s = toMinutes(cfg.start), e = toMinutes(cfg.end);
+    if (s === null || e === null) return null;
+    return [{ d: cfg.days || [], s: s, e: e }];
+  }
+
+  // wall = wall-clock in the zone being judged.
+  // -> 'in' (working hours), 'edge' (within 1h of start/end), 'out', 'hol' (holiday / excluded)
+  // cfg.rules (from scheduleRules) adds holidays and extra working days.
   function businessState(wall, cfg) {
-    var start = toMinutes(cfg.start), end = toMinutes(cfg.end);
-    if (start === null || end === null) return null;
+    var r = cfg && cfg.rules ? ruleState(wall, cfg.rules) : null;
+    if (r) return r;
+    var wins = toWindows(cfg);
+    if (!wins) return null;
     var day = new Date(Date.UTC(wall.y, wall.mo - 1, wall.d)).getUTCDay();
-    var workday = (cfg.days || []).indexOf(day) !== -1;
+    var prev = (day + 6) % 7;
     var m = wall.h * 60 + wall.mi;
-    var EDGE = 60;
-    var inside = end > start ? (m >= start && m < end) : (m >= start || m < end); // overnight shifts
-    if (workday && inside) return 'in';
-    if (workday && ((m >= start - EDGE && m < start) || (m >= end && m < end + EDGE))) return 'edge';
-    return 'out';
+    var EDGE = 60, edge = false, i, w, on, onPrev;
+    for (i = 0; i < wins.length; i++) {
+      w = wins[i];
+      on = w.d.indexOf(day) !== -1;
+      onPrev = w.d.indexOf(prev) !== -1;
+      if (w.e > w.s) {
+        if (on && m >= w.s && m < w.e) return 'in';
+        if (on && ((m >= w.s - EDGE && m < w.s) || (m >= w.e && m < w.e + EDGE))) edge = true;
+      } else { // overnight: starts on a working day, ends the next morning
+        if ((on && m >= w.s) || (onPrev && m < w.e)) return 'in';
+        if ((on && m >= w.s - EDGE && m < w.s) || (onPrev && m >= w.e && m < w.e + EDGE)) edge = true;
+      }
+    }
+    return edge ? 'edge' : 'out';
+  }
+
+  // ServiceNow schedule entries (cmn_schedule_span rows) -> working-hours rules:
+  //   windows  repeating working hours (daily, weekdays, weekends, weekly) -> [{d, s, e}]
+  //   off      holidays and other excluded time -> [{t:'once'|'yearly'|'w', ...}]
+  //   on       extra one-off or yearly working time
+  // A span is excluded when its own type says so (Excluded, Time off, Holiday) or when it
+  // comes from a child schedule linked with type "exclude" (span._mode === 'exclude'),
+  // which is how ServiceNow attaches holiday schedules to a business-hours schedule.
+  var SPAN_RE = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})/;
+  var EXCL_TYPE = /exclu|time.?off|holiday/i;
+  function spanTimes(sp) {
+    var a = SPAN_RE.exec(sp.start_date_time || ''), b = SPAN_RE.exec(sp.end_date_time || '');
+    if (!a || !b) return null;
+    var endSec = (+b[6]) >= 59 ? 1 : 0; // 17:59:59 means "until 18:00"
+    var t = {
+      a: +(a[1] + a[2] + a[3] + a[4] + a[5]),            // yyyyMMddHHmm
+      b: +(b[1] + b[2] + b[3] + b[4] + b[5]) + endSec,
+      s: (+a[4]) * 60 + (+a[5]),
+      e: (+b[4]) * 60 + (+b[5]) + endSec,
+      sameDay: (a[1] + a[2] + a[3]) === (b[1] + b[2] + b[3])
+    };
+    if (String(sp.all_day) === 'true') {
+      t.s = 0; t.e = 1440;
+      t.a = Math.floor(t.a / 10000) * 10000;
+      if (t.sameDay) t.b = t.a + 2400;
+    }
+    if (t.e === 0 && !t.sameDay) t.e = 1440; // ends at midnight
+    return t;
+  }
+
+  function scheduleRules(spans) {
+    var windows = [], off = [], on = [];
+    (spans || []).forEach(function (sp) {
+      if (!sp || sp._mode === 'ignore') return;
+      var excluded = sp._mode === 'exclude' || EXCL_TYPE.test(sp.type || '');
+      if (sp._mode === 'include') excluded = EXCL_TYPE.test(sp.type || '');
+      var t = spanTimes(sp);
+      if (!t) return;
+      var days = null, rt = String(sp.repeat_type || '').toLowerCase();
+      switch (rt) {
+        case 'daily': days = [0, 1, 2, 3, 4, 5, 6]; break;
+        case 'weekdays': days = [1, 2, 3, 4, 5]; break;
+        case 'weekends': days = [0, 6]; break;
+        case 'weekly':
+          days = String(sp.days_of_week || '').split('').filter(function (c) { return /[1-7]/.test(c); })
+            .map(function (c) { return (+c) % 7; });
+          break;
+      }
+      var list = excluded ? off : on;
+      if (days) {
+        if (!days.length || t.e === t.s) return;
+        var w = { t: 'w', d: days.sort(), s: t.s, e: t.e };
+        if (excluded) off.push(w); else windows.push({ d: w.d, s: w.s, e: w.e });
+      } else if (rt === 'yearly') {
+        list.push({ t: 'yearly', a: t.a % 100000000, b: t.b % 100000000 }); // MMddHHmm
+      } else if (rt === '' || rt === 'none' || rt === 'once') {
+        list.push({ t: 'once', a: t.a, b: t.b });
+      }
+      // monthly and other repeats are not modelled
+    });
+    return { windows: windows.length ? windows : null, off: off, on: on };
+  }
+
+  // Backwards-compatible: working-hours windows only.
+  function scheduleWindows(spans) { return scheduleRules(spans).windows; }
+
+  function wallNum(w) { return ((w.y * 100 + w.mo) * 100 + w.d) * 10000 + w.h * 100 + w.mi; }
+  function ruleHit(r, wall, n, day) {
+    if (r.t === 'once') return n >= r.a && n < r.b;
+    if (r.t === 'yearly') {
+      var md = n % 100000000;
+      return r.b > r.a ? (md >= r.a && md < r.b) : (md >= r.a || md < r.b); // may wrap past 31 Dec
+    }
+    if (r.t === 'w') {
+      var m = wall.h * 60 + wall.mi;
+      return r.d.indexOf(day) !== -1 && m >= r.s && m < r.e;
+    }
+    return false;
+  }
+
+  // Is this wall-clock time a holiday / excluded time ('hol'), or extra working time ('in')?
+  function ruleState(wall, rules) {
+    if (!rules) return null;
+    var n = wallNum(wall);
+    var day = new Date(Date.UTC(wall.y, wall.mo - 1, wall.d)).getUTCDay();
+    var i;
+    for (i = 0; i < (rules.off || []).length; i++) if (ruleHit(rules.off[i], wall, n, day)) return 'hol';
+    for (i = 0; i < (rules.on || []).length; i++) if (ruleHit(rules.on[i], wall, n, day)) return 'in';
+    return null;
+  }
+
+  function hhmm(min) { return pad(Math.floor(min / 60) % 24) + ':' + pad(min % 60); }
+  var DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  // Short text for the popup, e.g. "Mon–Fri 08:00–18:00"
+  function windowsText(wins) {
+    if (!wins || !wins.length) return '';
+    return wins.map(function (w) {
+      var d = w.d.slice().sort(function (a, b) { return ((a + 6) % 7) - ((b + 6) % 7); });
+      var run = d.length > 2 && d.every(function (x, i) { return i === 0 || ((x + 6) % 7) === ((d[i - 1] + 6) % 7) + 1; });
+      var days = d.length === 7 ? 'Every day' : run ? DAY_SHORT[d[0]] + '\u2013' + DAY_SHORT[d[d.length - 1]]
+        : d.map(function (x) { return DAY_SHORT[x]; }).join(', ');
+      var hours = (w.s === 0 && w.e === 1440) ? '24h' : hhmm(w.s) + '\u2013' + (w.e === 1440 ? '24:00' : hhmm(w.e));
+      return days + ' ' + hours;
+    }).join('; ');
   }
 
   // ---------------- one call that builds everything the UI shows ----------------
-  // opts: {fmt, srcTz, tgtTz, relative:bool, bh:{on,start,end,days}, now}
+  // opts: {fmt, srcTz, tgtTz, relative:bool, bh:{on, start,end,days | windows}, now}
   function describe(utcMs, opts) {
     var tgtWall = utcToWall(utcMs, opts.tgtTz);
     var srcWall = utcToWall(utcMs, opts.srcTz);
@@ -229,7 +357,8 @@
   var api = {
     ISO: ISO, isValidTz: isValidTz, utcToWall: utcToWall, wallToUtc: wallToUtc, offsetText: offsetText,
     shortName: shortName, parse: parse, parseFlexible: parseFlexible, format: format, parseUtc: parseUtc,
-    toUtc: toUtc, relative: relative, businessState: businessState, describe: describe
+    toUtc: toUtc, relative: relative, businessState: businessState, describe: describe,
+    scheduleWindows: scheduleWindows, scheduleRules: scheduleRules, ruleState: ruleState, windowsText: windowsText, toWindows: toWindows
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

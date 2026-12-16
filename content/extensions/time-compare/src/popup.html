@@ -25,9 +25,20 @@
   </div>
 
   <section>
-    <label for="tz" class="lbl">Show times in</label>
-    <input id="tz" list="zones" spellcheck="false" autocomplete="off" placeholder="e.g. Asia/Kolkata">
-    <datalist id="zones"></datalist>
+    <label class="check lbl"><input type="checkbox" id="follow"> Follow the Task SLA schedule</label>
+    <div class="hint">On a task, its Task SLAs and Task SLA lists, times use the SLA schedule's timezone and working hours. Without a Task SLA, a timezone field on the task is used, then the default below.</div>
+    <div class="ctx" id="ctx" hidden></div>
+    <details class="adv" id="adv">
+      <summary>Task timezone field</summary>
+      <input id="tzField" type="text" spellcheck="false" autocomplete="off" placeholder="e.g. u_timezone or location.time_zone">
+      <div class="hint">Optional. Tried first. Otherwise time_zone, timezone, u_time_zone, u_timezone and location.time_zone are checked.</div>
+    </details>
+  </section>
+
+  <section>
+    <label for="tz" class="lbl" id="tzLbl">Default timezone</label>
+    <input id="tzFilter" type="search" spellcheck="false" autocomplete="off" placeholder="Search, e.g. London or Kolkata">
+    <select id="tz" size="1"></select>
     <div class="chips" id="chips"></div>
     <div id="status" class="status" aria-live="polite"></div>
   </section>
@@ -52,16 +63,18 @@
 
   <section>
     <label class="check lbl"><input type="checkbox" id="bhOn"> Business-hours colouring</label>
+    <div class="hint" id="bhHint">These hours apply when no Task SLA schedule is found. With a schedule, its own hours and holidays are used.</div>
     <div id="bhBox">
       <div class="times">
         <input type="time" id="bhStart"> to <input type="time" id="bhEnd">
-        <span class="muted">in the chosen zone</span>
+        <span class="muted">in the default zone</span>
       </div>
       <div class="days" id="days"></div>
       <div class="legend">
         <span><i class="in"></i>Working hours</span>
         <span><i class="edge"></i>Within 1h of start/end</span>
         <span><i class="out"></i>Outside / day off</span>
+        <span><i class="hol"></i>Holiday in the SLA schedule</span>
       </div>
     </div>
   </section>

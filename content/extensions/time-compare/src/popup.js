@@ -4,7 +4,8 @@
   var T = globalThis.TZC;
   var DEFAULTS = {
     enabled: true, disabledHosts: [], targetTz: 'Asia/Kolkata', layout: 'stack', relative: true,
-    bhOn: true, bhStart: '09:00', bhEnd: '18:00', bhDays: [1, 2, 3, 4, 5]
+    bhOn: true, bhStart: '09:00', bhEnd: '18:00', bhDays: [1, 2, 3, 4, 5],
+    followRecord: true, taskTzField: ''
   };
   var QUICK = [
     ['IST', 'Asia/Kolkata'], ['UTC', 'UTC'], ['London', 'Europe/London'], ['Berlin', 'Europe/Berlin'],
@@ -36,12 +37,7 @@
 
   function setTz(value) {
     var tz = (value || '').trim();
-    if (!T.isValidTz(tz)) {
-      $('tz').classList.add('bad');
-      flash('Unknown timezone. Use an IANA name such as Asia/Kolkata.', true);
-      return;
-    }
-    $('tz').classList.remove('bad');
+    if (!T.isValidTz(tz)) { flash('Unknown timezone.', true); return; }
     save({ targetTz: tz });
   }
 
@@ -61,7 +57,12 @@
   function render() {
     document.body.classList.toggle('disabled', !cfg.enabled);
     $('enabled').checked = !!cfg.enabled;
-    if (document.activeElement !== $('tz')) $('tz').value = cfg.targetTz;
+    fillZones();
+    $('follow').checked = !!cfg.followRecord;
+    if (document.activeElement !== $('tzField')) $('tzField').value = cfg.taskTzField || '';
+    $('adv').open = $('adv').open || !!cfg.taskTzField;
+    $('bhHint').hidden = !cfg.followRecord;
+    renderCtx();
     Array.prototype.forEach.call($('chips').children, function (b) {
       b.classList.toggle('on', b.getAttribute('data-tz') === cfg.targetTz);
     });
@@ -83,14 +84,83 @@
   }
 
   // ---- build static controls
+  // A real <select>, grouped by region. (The old text box relied on a <datalist>, which
+  // Chrome doesn't show reliably inside extension popups, so no list appeared.)
   var zones = [];
   try { zones = Intl.supportedValuesOf('timeZone').slice(); } catch (e) { /* older engines */ }
   ['Asia/Kolkata', 'UTC'].forEach(function (z) { if (zones.indexOf(z) === -1) zones.push(z); });
-  zones.sort().forEach(function (z) {
-    var o = document.createElement('option');
-    o.value = z;
-    $('zones').appendChild(o);
+  zones.sort();
+  var now0 = Date.now();
+  var zoneLabel = {};
+  zones.forEach(function (z) {
+    var off = T.offsetText(z, now0).replace('UTC+00:00', 'UTC');
+    zoneLabel[z] = z.replace(/_/g, ' ') + '  (' + off + ')';
   });
+
+  var lastFill = null;
+  function fillZones() {
+    var q = ($('tzFilter').value || '').trim().toLowerCase().replace(/[\s_]+/g, ' ');
+    var key = q + '|' + cfg.targetTz;
+    if (key === lastFill) return;
+    lastFill = key;
+    var sel = $('tz');
+    sel.textContent = '';
+    var shown = zones.filter(function (z) {
+      return q ? zoneLabel[z].toLowerCase().indexOf(q) !== -1 : true;
+    });
+    var groups = {};
+    shown.forEach(function (z) {
+      var region = z.indexOf('/') === -1 ? 'Other' : z.split('/')[0];
+      if (!groups[region]) {
+        groups[region] = document.createElement('optgroup');
+        groups[region].label = region;
+      }
+      var o = document.createElement('option');
+      o.value = z;
+      o.textContent = zoneLabel[z];
+      if (z === cfg.targetTz) o.selected = true;
+      groups[region].appendChild(o);
+    });
+    Object.keys(groups).sort().forEach(function (g) { sel.appendChild(groups[g]); });
+    if (!shown.length) {
+      var none = document.createElement('option');
+      none.textContent = 'No matching timezone';
+      none.disabled = true;
+      sel.appendChild(none);
+    }
+    // While searching, show the matches as an open list; otherwise a normal dropdown.
+    sel.size = q ? Math.max(2, Math.min(9, sel.options.length + Object.keys(groups).length)) : 1;
+  }
+
+  // ---- "This record" box: what the last ServiceNow record page on this instance used
+  var pageCtx = null;
+  function renderCtx() {
+    var box = $('ctx');
+    if (!cfg.followRecord || !pageCtx || !host || pageCtx.host !== host) { box.hidden = true; return; }
+    box.hidden = false;
+    box.textContent = '';
+    var add = function (txt, bold) {
+      var n = document.createElement(bold ? 'b' : 'span');
+      n.textContent = txt;
+      box.appendChild(n);
+    };
+    var what = pageCtx.table ? 'Last record (' + pageCtx.table + '): ' : 'Last record: ';
+    add(what);
+    if (pageCtx.src === 'sla') {
+      add(pageCtx.tz, true);
+      add(' from Task SLA schedule ' + (pageCtx.name ? '"' + pageCtx.name + '"' : '') +
+        (pageCtx.hours ? ', ' + pageCtx.hours : ', your default hours') +
+        (pageCtx.holidays ? ', ' + pageCtx.holidays + ' holiday' + (pageCtx.holidays === 1 ? '' : 's') : ''));
+      box.className = 'ctx';
+    } else if (pageCtx.src === 'task') {
+      add(pageCtx.tz, true);
+      add(' from the task field ' + pageCtx.name + ', default hours');
+      box.className = 'ctx';
+    } else {
+      add('no Task SLA or task timezone, so the default is used');
+      box.className = 'ctx none';
+    }
+  }
 
   QUICK.forEach(function (q) {
     var b = document.createElement('button');
@@ -119,8 +189,22 @@
 
   // ---- events
   $('enabled').addEventListener('change', function () { save({ enabled: $('enabled').checked }); });
-  $('tz').addEventListener('change', function () { setTz($('tz').value); });
-  $('tz').addEventListener('keydown', function (e) { if (e.key === 'Enter') setTz($('tz').value); });
+  $('tz').addEventListener('change', function () { if ($('tz').size === 1) setTz($('tz').value); });
+  function pick(value) { $('tzFilter').value = ''; lastFill = null; setTz(value); }
+  $('tzFilter').addEventListener('input', fillZones);
+  $('tzFilter').addEventListener('keydown', function (e) {
+    var first = Array.prototype.filter.call($('tz').options, function (o) { return !o.disabled; })[0];
+    if (e.key === 'Enter' && first && $('tzFilter').value.trim()) pick(first.value);
+    if (e.key === 'ArrowDown' && $('tz').size > 1) { e.preventDefault(); $('tz').focus(); }
+  });
+  $('tz').addEventListener('click', function () { if ($('tz').size > 1 && $('tz').value) pick($('tz').value); });
+  $('tz').addEventListener('keydown', function (e) { if (e.key === 'Enter' && $('tz').size > 1 && $('tz').value) pick($('tz').value); });
+  $('follow').addEventListener('change', function () { save({ followRecord: $('follow').checked }); });
+  $('tzField').addEventListener('change', function () {
+    var v = $('tzField').value.trim();
+    if (v && !/^[a-z0-9_.]+$/i.test(v)) { flash('Use a field name such as u_timezone.', true); return; }
+    save({ taskTzField: v });
+  });
   Array.prototype.forEach.call($('layout').children, function (b) {
     b.addEventListener('click', function () { save({ layout: b.getAttribute('data-v') }); });
   });
@@ -141,7 +225,9 @@
     render();
   });
 
-  chrome.storage.local.get({ detectedSourceTz: null, detectedFormat: null }, function (v) {
+  chrome.storage.local.get({ detectedSourceTz: null, detectedFormat: null, pageCtx: null }, function (v) {
+    pageCtx = v.pageCtx;
+    renderCtx();
     if (v.detectedSourceTz && T.isValidTz(v.detectedSourceTz)) { srcTz = v.detectedSourceTz; $('srcTz').textContent = srcTz; }
     if (v.detectedFormat && /HH|hh/.test(v.detectedFormat)) srcFmt = v.detectedFormat;
     renderPreview();
